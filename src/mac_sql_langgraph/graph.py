@@ -6,10 +6,10 @@ from src.mac_sql_langgraph import nodes
 from src.mac_sql_langgraph.models import State
 
 
-def build_baseline():
+def build_baseline(selector=nodes.selector):
     """Version A: MAC-SQL, without the additions in src/improved."""
     graph = StateGraph(State)
-    graph.add_node("selector", nodes.selector)
+    graph.add_node("selector", selector)
     graph.add_node("decomposer", nodes.decomposer)
     graph.add_node("run_sql", nodes.run_sql)
     graph.add_node("refiner", nodes.refiner)

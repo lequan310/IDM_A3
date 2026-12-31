@@ -68,7 +68,11 @@ def reviewer(state: ImprovedState) -> dict:
     verdict, request = "unclear", None
     if reply and reply.wrong_solution in (labels["sql"], "both") and reply.error.strip():
         verdict = "sql_wrong"
-        request = FixRequest(source="review", problem=reply.error.strip())
+        problem = reply.error.strip()
+        if reply.wrong_solution != "both" and not state["python_result"].error:
+            problem += "\n\n" + prompts.CORRECT_PYTHON.format(
+                code=state["python_code"], result=preview(state["python_result"]))
+        request = FixRequest(source="review", problem=problem)
     elif reply and reply.wrong_solution == labels["python"]:
         verdict = "python_wrong"
     reasoning = reply.reasoning if reply else "The reply could not be read."

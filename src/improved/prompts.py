@@ -107,3 +107,10 @@ PYTHON_DISAGREES = """A separate Python solution to the same question gives a di
 ```
 Result of the Python:
 {result}"""
+
+CORRECT_PYTHON = """The review found no mistake in this separate Python solution. Use it as a guide: the corrected SQL should normally return the same result.
+```python
+{code}
+```
+Result of the Python:
+{result}"""

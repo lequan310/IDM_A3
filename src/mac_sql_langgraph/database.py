@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.mac_sql_langgraph.models import ExecutionResult
 
-TIME_LIMIT = 30  # seconds, as in BIRD's own scoring. MAC-SQL used 120.
+TIME_LIMIT = 30  # seconds, as in BIRD's own scoring. MAC-SQL used 120. evaluate.py raises it for Spider 2.
 
 
 def connect(db_path: str) -> sqlite3.Connection:
@@ -17,7 +17,8 @@ def connect(db_path: str) -> sqlite3.Connection:
     return connection
 
 
-def execute_sql(db_path: str, sql: str, timeout: float = TIME_LIMIT) -> ExecutionResult:
+def execute_sql(db_path: str, sql: str, timeout: float | None = None) -> ExecutionResult:
+    timeout = timeout or TIME_LIMIT
     connection = connect(db_path)
     deadline = time.monotonic() + timeout
     connection.set_progress_handler(lambda: time.monotonic() > deadline, 100_000)

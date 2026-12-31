@@ -10,19 +10,19 @@ from src.mac_sql_langgraph.graph import after_run_sql
 MAX_REVIEW_FIXES = 2
 
 
-def build_full():
+def build_full(selector=baseline.selector):
     """Version D: MAC-SQL with a Python Tester and a Reviewer."""
-    return _build(nodes.reviewer, after_checks)
+    return _build(nodes.reviewer, after_checks, selector)
 
 
-def build_tester_only():
+def build_tester_only(selector=baseline.selector):
     """Version C: the SQL is revised whenever the Python disagrees. Nobody judges which is right."""
-    return _build(nodes.trust_python, after_checks_tester_only)
+    return _build(nodes.trust_python, after_checks_tester_only, selector)
 
 
-def _build(judge, route_after_checks):
+def _build(judge, route_after_checks, selector):
     graph = StateGraph(ImprovedState)
-    graph.add_node("selector", baseline.selector)
+    graph.add_node("selector", selector)
     graph.add_node("decomposer", baseline.decomposer)
     graph.add_node("run_sql", baseline.run_sql)
     graph.add_node("refiner", nodes.refiner)
