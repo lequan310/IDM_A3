@@ -1,6 +1,6 @@
 # Our approach
 
-**Status:** the baseline is built in `src/mac_sql_langgraph/`. Our workflow goes in `src/improved/`, which reuses the baseline's nodes. The Tester, checks and Reviewer are not built yet. Open choices are listed [at the end](#open-decisions). Related work is in [alternatives.md](alternatives.md).
+**Status:** the baseline is built in `src/mac_sql_langgraph/`. Our workflow goes in `src/improved/`, which reuses the baseline's nodes. Version D, the full design, is built. Versions B and C, and the scoring script, are not built yet. Open choices are listed [at the end](#open-decisions). Related work is in [alternatives.md](alternatives.md).
 
 ## Goal
 
@@ -46,6 +46,7 @@ The Selector, Decomposer and Refiner use MAC-SQL's original prompts and rules, w
 
 - A timed-out query no longer crashes the Refiner. The SQL is kept, as MAC-SQL intended.
 - The SQL from the last fix is run too.
+- Queries are stopped after 30 seconds, the limit in BIRD's own scoring. MAC-SQL used 120.
 - Empty and NULL results trigger a fix on both datasets.
 - If a reply contains no SQL, the Refiner keeps the previous SQL.
 
@@ -74,9 +75,9 @@ The baseline fields are defined in `src/mac_sql_langgraph/models.py`. The Tester
 | Decomposer | question, schema | `sql` |
 | Run SQL | `sql`, `db_path` | `sql_result`, `fix_request` |
 | Refiner | question, schema, `sql`, `fix_request` | `sql`, `execution_fixes` or `review_fixes` |
-| Tester | question and schema **only** | `python_code`, `python_result` |
+| Tester | question and schema **only** | `python_code`, `python_result`, `python_attempts` |
 | Checks | `sql`, both results | `warnings`, `results_match` |
-| Reviewer | question, schema, both solutions and results, `warnings` | `review`, `fix_request` |
+| Reviewer | question, schema, both solutions and results, `warnings` | `reviews`, `fix_request` |
 
 `fix_request` tells the Refiner who called it and what to fix. LangGraph passes the Tester only the fields it is allowed to see. Two logs, `sql_attempts` and `llm_calls`, record every SQL version and the tokens used.
 
@@ -92,8 +93,9 @@ These use plain code, no LLM. They raise warnings and never change the SQL thems
 
 - Sees the question, evidence and schema, but **never the SQL**. If it saw the SQL, it would tend to repeat the same mistake.
 - Writes pandas code that runs on the real database, read-only.
-- Gets one retry if the code crashes.
-- Runs in a separate process with a time limit and no network access.
+- Can use tables by name (`cards`) or as `tables["cards"]`.
+- Gets up to 2 retries if the code crashes, and sees which columns existed when it did.
+- Runs in a separate process with a 120-second limit. Network calls, starting programs and opening files are blocked. This stops mistakes, not a determined attacker.
 
 ### Comparing results
 
@@ -108,6 +110,10 @@ Runs only on a mismatch or a warning. It sees the question, the schema, both sol
 | SQL is wrong, with a specific error named | Send that error to the Refiner, then check again |
 | Python is wrong | Keep the SQL |
 | Unclear, or no specific error named | Keep the SQL |
+
+If both answers are wrong, the SQL is fixed from the error named in it. After 2 review fixes, the SQL is accepted without another review.
+
+The Reviewer has a 150-word limit for its reasoning and a cap of 2,048 tokens per reply. Without these, it could go in circles when it couldn't explain a difference. A reply that is cut off counts as unclear.
 
 **Keeping the SQL is always the default.** Changing it requires a stated reason, such as "missing filter on year = 1998".
 
@@ -145,6 +151,10 @@ Runs only on a mismatch or a warning. It sees the question, the schema, both sol
   - Spider 2.0-Lite, SQLite subset: 135 questions on 30 databases.
 
 BIRD Mini-Dev was drawn from the BIRD dev set that MAC-SQL was evaluated on, so Spider 2 is the newer test for this architecture.
+
+### Limits on LLM calls
+
+Each call gets 90 seconds, 2 retries and at most 8,192 output tokens. If it still fails, the question stops with an error. The scoring script must run it again, not count it as wrong.
 
 ### Versions to compare
 

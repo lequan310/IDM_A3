@@ -185,6 +185,12 @@ def describe(tables: list[Table], selection: dict[str, str | list[str]]) -> Sche
             link = f"{table.name}.`{column_name}` = {other_table}.`{other_column}`"
             if link not in links:
                 links.append(link)
+    # The links name columns the selection may have dropped. pandas needs them for joins.
+    for table in tables:
+        for column_name, other_table, other_column in table.foreign_keys:
+            for name, column in ((table.name, column_name), (other_table, other_column)):
+                if column not in selected[name]:
+                    selected[name].append(column)
     return {
         "schema_text": "\n".join(blocks),
         "foreign_keys": "\n".join(links),

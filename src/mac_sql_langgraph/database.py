@@ -6,6 +6,8 @@ from pathlib import Path
 
 from src.mac_sql_langgraph.models import ExecutionResult
 
+TIME_LIMIT = 30  # seconds, as in BIRD's own scoring. MAC-SQL used 120.
+
 
 def connect(db_path: str) -> sqlite3.Connection:
     connection = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
@@ -15,7 +17,7 @@ def connect(db_path: str) -> sqlite3.Connection:
     return connection
 
 
-def execute_sql(db_path: str, sql: str, timeout: float = 120) -> ExecutionResult:
+def execute_sql(db_path: str, sql: str, timeout: float = TIME_LIMIT) -> ExecutionResult:
     connection = connect(db_path)
     deadline = time.monotonic() + timeout
     connection.set_progress_handler(lambda: time.monotonic() > deadline, 100_000)
@@ -25,9 +27,8 @@ def execute_sql(db_path: str, sql: str, timeout: float = 120) -> ExecutionResult
         columns = [column[0] for column in cursor.description or []]
         return ExecutionResult(columns=columns, rows=rows)
     except (sqlite3.Error, sqlite3.Warning) as error:
-        return ExecutionResult(
-            error=f"{type(error).__name__}: {error}",
-            timed_out=time.monotonic() > deadline,
-        )
+        if time.monotonic() > deadline:
+            return ExecutionResult(error=f"The query took longer than {timeout:g} seconds.", timed_out=True)
+        return ExecutionResult(error=f"{type(error).__name__}: {error}")
     finally:
         connection.close()
